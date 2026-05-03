@@ -10,34 +10,32 @@ import (
 func doneTaskHandler(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("id")
 	if id == "" {
-		writeError(w, "не указан идентификатор")
+		writeError(w, "не указан идентификатор", http.StatusBadRequest)
 		return
 	}
 
 	task, err := db.GetTask(id)
 	if err != nil {
-		writeError(w, "задача не найдена")
+		writeError(w, "задача не найдена", http.StatusNotFound)
 		return
 	}
 
 	if task.Repeat == "" {
-		// одноразовая — удаляем
 		if err := db.DeleteTask(id); err != nil {
-			writeError(w, err.Error())
+			writeError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 	} else {
-		// периодическая — обновляем дату
 		next, err := NextDate(time.Now(), task.Date, task.Repeat)
 		if err != nil {
-			writeError(w, err.Error())
+			writeError(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		if err := db.UpdateDate(next, id); err != nil {
-			writeError(w, err.Error())
+			writeError(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 	}
 
-	writeJson(w, struct{}{})
+	writeJson(w, struct{}{}, http.StatusOK)
 }

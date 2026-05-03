@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -55,16 +56,21 @@ func taskHandler(w http.ResponseWriter, r *http.Request) {
 		updateTaskHandler(w, r)
 	case http.MethodDelete:
 		deleteTaskHandler(w, r)
+	default:
+		writeError(w, "метод не поддерживается", http.StatusMethodNotAllowed)
 	}
 }
 
-func writeJson(w http.ResponseWriter, data any) {
+func writeJson(w http.ResponseWriter, data any, status int) {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
-	json.NewEncoder(w).Encode(data)
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("ошибка кодирования JSON: %v", err)
+	}
 }
 
-func writeError(w http.ResponseWriter, errMsg string) {
-	writeJson(w, map[string]string{"error": errMsg})
+func writeError(w http.ResponseWriter, errMsg string, status int) {
+	writeJson(w, map[string]string{"error": errMsg}, status)
 }
 
 func checkDate(task *db.Task) error {
@@ -105,8 +111,8 @@ type TasksResp struct {
 func tasksHandler(w http.ResponseWriter, r *http.Request) {
 	tasks, err := db.Tasks(50)
 	if err != nil {
-		writeError(w, err.Error())
+		writeError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJson(w, TasksResp{Tasks: tasks})
+	writeJson(w, TasksResp{Tasks: tasks}, http.StatusOK)
 }
